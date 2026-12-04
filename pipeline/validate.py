@@ -8,6 +8,7 @@ from pydantic import (
     Field,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
 log = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ log = logging.getLogger(__name__)
 class CryptoSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    # Required fields
     id: str = Field(min_length=1)
     symbol: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -26,6 +28,7 @@ class CryptoSchema(BaseModel):
     total_volume: float = Field(ge=0)
     market_cap: float = Field(ge=0)
 
+    # Optional fields
     price_change_percentage_24h: float | None = None
     price_change_percentage_1h_in_currency: float | None = None
     price_change_percentage_7d_in_currency: float | None = None
@@ -47,94 +50,135 @@ class CryptoSchema(BaseModel):
     last_updated: str | None = None
     sparkline_in_7d: dict | None = None
 
+    # Clean cryptocurrency symbols
     @field_validator("symbol")
     @classmethod
     def clean_symbol(cls, value):
         value = value.strip().upper()
+
         if not value:
             raise ValueError("Symbol cannot be blank")
+
         return value
 
+    # Clean text fields
     @field_validator("id", "name")
     @classmethod
     def clean_text(cls, value):
         value = value.strip()
+
         if not value:
             raise ValueError("Value cannot be blank")
+
         return value
 
+    # Reject invalid, infinite, and NaN numeric values
     @field_validator(
-        "current_price", "high_24h", "low_24h",
-        "total_volume", "market_cap",
+        "current_price",
+        "high_24h",
+        "low_24h",
+        "total_volume",
+        "market_cap",
         "price_change_percentage_24h",
         "price_change_percentage_1h_in_currency",
         "price_change_percentage_7d_in_currency",
-        "fully_diluted_valuation", "price_change_24h",
+        "fully_diluted_valuation",
+        "price_change_24h",
         "market_cap_change_24h",
         "market_cap_change_percentage_24h",
-        "circulating_supply", "total_supply", "max_supply",
-        "ath", "ath_change_percentage",
-        "atl", "atl_change_percentage",
+        "circulating_supply",
+        "total_supply",
+        "max_supply",
+        "ath",
+        "ath_change_percentage",
+        "atl",
+        "atl_change_percentage",
         mode="before",
     )
     @classmethod
     def check_finite_numbers(cls, value):
         if value is None:
             return value
+
         try:
             number = float(value)
         except (TypeError, ValueError):
             raise ValueError("Must be a valid number")
+
         if not math.isfinite(number):
             raise ValueError("Number must be finite")
+
         return number
 
-    @field_validator("high_24h")
-    @classmethod
-    def check_high_low(cls, value, info):
-        low = info.data.get("low_24h")
-        if low is not None and value < low:
-            raise ValueError("24h high cannot be lower than 24h low")
-        return value
+    # Check that 24-hour high is not below 24-hour low
+    @model_validator(mode="after")
+    def check_high_low(self):
+        if self.high_24h < self.low_24h:
+            raise ValueError(
+                "24h high cannot be lower than 24h low"
+            )
+
+        return self
 
 
+# Extract a readable validation error
 def _reason(exc):
     if isinstance(exc, ValidationError):
         errors = exc.errors()
+
         if errors:
             first = errors[0]
-            field = ".".join(str(x) for x in first.get("loc", ())) or "record"
-            return f"{field}: {first.get('msg', 'invalid value')}"
+            field = ".".join(
+                str(x) for x in first.get("loc", ())
+            ) or "record"
+
+            return (
+                f"{field}: "
+                f"{first.get('msg', 'invalid value')}"
+            )
+
     return str(exc)[:150]
 
 
+# Validate all cryptocurrency records
 def validate_markets(rows):
     good = []
     rejected = []
     seen_ids = set()
 
     for row in rows:
-        row_id = row.get("id", "unknown") if isinstance(row, dict) else "unknown"
+
+        row_id = (
+            row.get("id", "unknown")
+            if isinstance(row, dict)
+            else "unknown"
+        )
 
         try:
             coin = CryptoSchema.model_validate(row)
 
-            # Duplicate detection
-            if coin.id.lower() in seen_ids:
+            # Reject duplicate cryptocurrency IDs
+            coin_id = coin.id.lower()
+
+            if coin_id in seen_ids:
                 rejected.append({
                     "id": row_id,
                     "error": "Duplicate coin ID"
                 })
                 continue
 
-            seen_ids.add(coin.id.lower())
+            seen_ids.add(coin_id)
             good.append(coin)
 
-        except (ValidationError, TypeError, ValueError) as exc:
+        except ValidationError as exc:
             rejected.append({
                 "id": row_id,
                 "error": _reason(exc)
             })
-            log.warning("Dropping invalid record %s", row_id)
+
+            log.warning(
+                "Dropping invalid record %s",
+                row_id
+            )
 
     return good, rejected

@@ -6,3 +6,6 @@ __pycache__/
 !.env.example
 crypto_market.db
 .vercel/
+
+.vercel
+.env*

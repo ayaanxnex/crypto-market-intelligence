@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 
 from http.server import BaseHTTPRequestHandler
@@ -7,14 +8,15 @@ from urllib.parse import urlparse, parse_qs
 
 COINGECKO_URL = "https://api.coingecko.com/api/v3"
 
+ALLOWED_DAYS = {1, 7, 30, 90, 365}
+
 
 def get_history(coin_id, days):
-    allowed_days = {1, 7, 30, 90, 365}
 
     if not coin_id or len(coin_id) > 100:
         raise ValueError("Invalid coin ID")
 
-    if days not in allowed_days:
+    if days not in ALLOWED_DAYS:
         raise ValueError("Invalid number of days")
 
     headers = {
@@ -22,6 +24,7 @@ def get_history(coin_id, days):
     }
 
     api_key = os.getenv("COINGECKO_API_KEY")
+
     if api_key:
         headers["x-cg-demo-api-key"] = api_key
 
@@ -47,9 +50,13 @@ def get_history(coin_id, days):
 
 
 class handler(BaseHTTPRequestHandler):
+
     def do_GET(self):
+
         try:
-            params = parse_qs(urlparse(self.path).query)
+            params = parse_qs(
+                urlparse(self.path).query
+            )
 
             coin_id = params.get("id", [""])[0]
             days_value = params.get("days", ["1"])[0]
@@ -61,19 +68,44 @@ class handler(BaseHTTPRequestHandler):
 
             result = get_history(coin_id, days)
 
+            body = json.dumps(result).encode("utf-8")
+
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-
-            import json
-            self.wfile.write(json.dumps(result).encode("utf-8"))
+            self.wfile.write(body)
 
         except ValueError as e:
-            self.send_error(400, str(e))
+            body = json.dumps({
+                "error": str(e)
+            }).encode("utf-8")
+
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         except requests.RequestException:
-            self.send_error(502, "CoinGecko historical data is temporarily unavailable")
+            body = json.dumps({
+                "error": "CoinGecko historical data is temporarily unavailable"
+            }).encode("utf-8")
+
+            self.send_response(502)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         except Exception:
-            self.send_error(500, "Internal server error")
+            body = json.dumps({
+                "error": "Internal server error"
+            }).encode("utf-8")
+
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)

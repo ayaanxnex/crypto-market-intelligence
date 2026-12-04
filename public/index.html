@@ -911,9 +911,10 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       $('status').className = 'status' + (isError ? ' error' : '');
     }
 
-    async function apiRequest(url) {
+    async function apiRequest(url, options = {}) {
       const response = await fetch(url, {
-        cache: 'no-store'
+        cache: 'no-store',
+        ...options
       });
 
       const raw = await response.text();
@@ -1486,6 +1487,12 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
 
     async function refreshPipeline() {
       const button = $('refresh');
+      const token = window.prompt('Enter your private refresh password:');
+
+      if (token === null || !token.trim()) {
+        status('Refresh cancelled.');
+        return;
+      }
 
       button.disabled = true;
       button.textContent = 'Running pipeline…';
@@ -1493,16 +1500,14 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       status('Extracting → validating → transforming → loading…');
 
       try {
-        const result = await apiRequest('/api/refresh');
+        const result = await apiRequest('/api/refresh', {
+          method: 'POST',
+          headers: {
+            'X-Refresh-Token': token.trim()
+          }
+        });
 
-        let snapshot;
-
-        if (result.snapshot) {
-          snapshot = result.snapshot;
-        } else {
-          snapshot = await apiRequest('/api/market');
-        }
-
+        const snapshot = result.snapshot || await apiRequest('/api/market');
         render(snapshot);
 
         status(
@@ -1657,4 +1662,4 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
   </script>
   <script src="eda.js"></script>
 </body>
-</html>
+</html>`

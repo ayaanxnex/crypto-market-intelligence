@@ -1,23 +1,48 @@
 
-from http.server import BaseHTTPRequestHandler
+import os
 import json
+import hmac
+
+from dotenv import load_dotenv
+from http.server import BaseHTTPRequestHandler
+
 from api._shared import refresh, serialize_latest
+
+load_dotenv()
 
 
 class handler(BaseHTTPRequestHandler):
-    def do_GET(self):
+
+    def do_POST(self):
+        expected_token = os.getenv("REFRESH_TOKEN")
+        supplied_token = self.headers.get("X-Refresh-Token", "")
+
+        if not expected_token:
+            self.send_json(503, {
+                "error": "Refresh authentication is not configured"
+            })
+            return
+
+        if not hmac.compare_digest(supplied_token, expected_token):
+            self.send_json(401, {
+                "error": "Incorrect refresh password"
+            })
+            return
+
         try:
             result = refresh()
             result["snapshot"] = serialize_latest()
-            body = json.dumps(result, default=str).encode()
-            code = 200
-        except Exception as e:
-            body = json.dumps({
-                "error": str(e)[:500]
-            }).encode()
-            code = 502
+            self.send_json(200, result)
 
-        self.send_response(code)
+        except Exception:
+            self.send_json(502, {
+                "error": "Pipeline refresh failed. Check server logs."
+            })
+
+    def send_json(self, status_code, data):
+        body = json.dumps(data, default=str).encode("utf-8")
+
+        self.send_response(status_code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
