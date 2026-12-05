@@ -1,7 +1,8 @@
 
 import json
-import os
 import pandas as pd
+
+from pipeline.config import settings
 
 
 COLUMNS = [
@@ -37,7 +38,6 @@ COLUMNS = [
 
 
 def transform_markets(coins):
-
     df = pd.DataFrame(
         [coin.model_dump() for coin in coins],
         columns=COLUMNS
@@ -46,32 +46,26 @@ def transform_markets(coins):
     if df.empty:
         return df
 
-    # Convert market rank to nullable integer
     df["market_cap_rank"] = df["market_cap_rank"].astype("Int64")
 
-    # Convert sparkline dictionary into JSON text
     df["sparkline_in_7d"] = df["sparkline_in_7d"].apply(
         lambda value: json.dumps(value) if value else None
     )
 
-    # Calculate 24-hour volatility spread
     df["volatility_spread"] = (
         df["high_24h"] - df["low_24h"]
     )
 
-    # Calculate volatility percentage
     df["volatility_pct"] = (
         df["volatility_spread"] /
         df["low_24h"].where(df["low_24h"] > 0)
     ) * 100
 
-    # Calculate liquidity ratio
     df["liquidity_ratio"] = (
         df["total_volume"] /
         df["market_cap"].where(df["market_cap"] > 0)
     )
 
-    # Replace infinite values with missing values
     df["volatility_pct"] = df["volatility_pct"].replace(
         [float("inf"), float("-inf")],
         float("nan")
@@ -82,12 +76,8 @@ def transform_markets(coins):
         float("nan")
     )
 
-    # Read volatility alert threshold from environment
-    threshold = float(
-        os.getenv("VOLATILITY_THRESHOLD", "10")
-    )
+    threshold = settings.volatility_threshold
 
-    # Flag assets exceeding the volatility threshold
     df["is_volatility_alert"] = (
         df["volatility_pct"].notna()
         & (df["volatility_pct"] > threshold)

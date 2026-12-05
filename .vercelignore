@@ -1,0 +1,6 @@
+.venv
+.env
+.env.*
+__pycache__
+eda_output
+crypto_market.db

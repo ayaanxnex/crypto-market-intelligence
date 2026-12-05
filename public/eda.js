@@ -7,15 +7,14 @@
   'use strict';
 
   /* ============ EDIT THESE FOR YOUR ASSIGNMENT WRITE-UP ============ */
-  
-const CONFIG = {
+  const CONFIG = {
     dataset: 'CoinGecko public API (/coins/markets), top 50 cryptocurrencies by market capitalization, USD.',
     whyDataset:
       'Cryptocurrency markets provide publicly available and frequently updated data. The dataset includes different asset categories such as large-cap coins, stablecoins and other cryptocurrencies, making it suitable for exploratory data analysis.',
-    storage: 'SQLite for local development and Supabase PostgreSQL for deployed storage.',
+    storage: 'CSV file (local project storage). Live dashboard data is fetched directly from CoinGecko.',
     whyStorage:
-      'SQLite provides lightweight local storage during development. Supabase PostgreSQL provides persistent hosted relational storage for the deployed Vercel application. SQLAlchemy supports database interaction.',
-    stack: 'Python · Requests · Pydantic · Pandas · SQLAlchemy · SQLite · Supabase PostgreSQL · Matplotlib · Seaborn · Chart.js',
+      'The cleaned dataset is saved as a CSV snapshot using Pandas. CSV is lightweight, portable and easy to reload for analysis. The deployed dashboard fetches live market data directly from CoinGecko.',
+    stack: 'Python · Requests · Pydantic · Pydantic Settings · Pandas · CSV · Matplotlib · Seaborn · Chart.js',
 
     edaQuestions: [
       'How is 24h price change distributed across the top 50 assets, and is the market broad or narrow?',
@@ -391,40 +390,29 @@ const CONFIG = {
   }
 
   function secRuns() {
-    return `<div class="panel eda-wide"><h2>10 / Pipeline run history</h2>
-      <p class="eda-sub" id="edaRunsSub">Loading run history…</p>
-      <div class="eda-chart" id="edaRunsChartBox" style="height:220px;display:none"><canvas id="edaRunsChart"></canvas></div>
-      <div class="eda-scroll" id="edaRunsTable"></div></div>`;
+    return `<div class="panel eda-wide">
+      <h2>10 / CSV pipeline output</h2>
+      <p class="eda-sub" id="edaRunsSub">Local CSV snapshot · No database required</p>
+      <div class="eda-scroll" id="edaRunsTable">
+        <table>
+          <thead><tr><th>Pipeline stage</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Data source</td><td>CoinGecko API</td></tr>
+            <tr><td>Extraction</td><td>Top 50 assets</td></tr>
+            <tr><td>Validation</td><td>Pydantic</td></tr>
+            <tr><td>Transformation</td><td>Pandas · 32 columns</td></tr>
+            <tr><td>Storage</td><td>data/crypto_market_cleaned.csv</td></tr>
+            <tr><td>Verification</td><td>CSV reload · Duplicate check</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>`;
   }
 
-  let runsChart = null;
-  async function loadRuns() {
+  function loadRuns() {
     const sub = document.getElementById('edaRunsSub');
-    if (!sub) return;
-    try {
-      const res = await fetch('/api/runs', { cache: 'no-store' });
-      const data = await res.json();
-      const runs = Array.isArray(data.runs) ? data.runs : [];
-      if (!runs.length) { sub.textContent = 'No runs recorded yet. Click Refresh pipeline to log the first one.'; return; }
-      sub.textContent = `${runs.length} most recent runs, stored in the pipeline_runs table (audit log of every ETL execution).`;
-      const rows = [...runs].reverse().map(r => `<tr><td>${esc(new Date(r.run_at).toLocaleString())}</td><td>${esc(r.fetched)}</td><td>${esc(r.valid)}</td><td class="${Number(r.rejected) > 0 ? 'eda-bad' : ''}">${esc(r.rejected)}</td><td>${esc(r.saved)}</td><td>${esc(r.alerts)}</td><td>${f(num(r.duration_ms) / 1000, 1)}s</td><td>${money(num(r.total_market_cap))}</td></tr>`).join('');
-      document.getElementById('edaRunsTable').innerHTML = `<table><thead><tr><th>Run time</th><th>Fetched</th><th>Valid</th><th>Rejected</th><th>Saved</th><th>Alerts</th><th>Duration</th><th>Total cap</th></tr></thead><tbody>${rows}</tbody></table>`;
-      if (runs.length >= 2 && typeof Chart !== 'undefined') {
-        document.getElementById('edaRunsChartBox').style.display = 'block';
-        if (runsChart) runsChart.destroy();
-        runsChart = new Chart(document.getElementById('edaRunsChart'), {
-          type: 'line',
-          data: {
-            labels: runs.map(r => new Date(r.run_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
-            datasets: [{ label: 'Total market cap (USD)', data: runs.map(r => num(r.total_market_cap)), borderColor: '#B7E445', backgroundColor: 'rgba(183,228,69,.15)', fill: true, tension: .2, pointRadius: 3 }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: i => money(i.raw) } } }, scales: { y: { ticks: { callback: v => money(v) } }, x: { ticks: { maxTicksLimit: 6, maxRotation: 0 } } } }
-        });
-      } else {
-        sub.textContent += ' Run the pipeline at least twice to see the market-cap trend.';
-      }
-    } catch (e) {
-      sub.textContent = 'Run history unavailable: ' + e.message;
+    if (sub) {
+      sub.textContent = 'The latest cleaned snapshot is stored locally as CSV. Persistent run history is not enabled in this deployment.';
     }
   }
 

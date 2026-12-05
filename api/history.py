@@ -1,9 +1,9 @@
-import os
-import json
+﻿import json
 import requests
 
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+from pipeline.config import settings
 
 
 COINGECKO_URL = "https://api.coingecko.com/api/v3"
@@ -23,7 +23,7 @@ def get_history(coin_id, days):
         "accept": "application/json"
     }
 
-    api_key = os.getenv("COINGECKO_API_KEY")
+    api_key = settings.coingecko_api_key
 
     if api_key:
         headers["x-cg-demo-api-key"] = api_key

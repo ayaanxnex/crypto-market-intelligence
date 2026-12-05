@@ -1,10 +1,9 @@
-
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
   "functions": {
     "api/*.py": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "excludeFiles": "{eda_output/**,data/**,crypto_market.db,.venv/**,.env*}"
     }
   }
 }

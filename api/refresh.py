@@ -1,20 +1,20 @@
 
-import os
 import json
 import hmac
+import logging
 
-from dotenv import load_dotenv
 from http.server import BaseHTTPRequestHandler
 
-from api._shared import refresh, serialize_latest
+from api._shared import refresh
+from pipeline.config import settings
 
-load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 class handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
-        expected_token = os.getenv("REFRESH_TOKEN")
+        expected_token = settings.refresh_token
         supplied_token = self.headers.get("X-Refresh-Token", "")
 
         if not expected_token:
@@ -31,10 +31,10 @@ class handler(BaseHTTPRequestHandler):
 
         try:
             result = refresh()
-            result["snapshot"] = serialize_latest()
             self.send_json(200, result)
 
         except Exception:
+            logger.exception("Pipeline refresh failed")
             self.send_json(502, {
                 "error": "Pipeline refresh failed. Check server logs."
             })
