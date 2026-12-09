@@ -1,11 +1,21 @@
+# Python virtual environment
 .venv/
+
+# Python cache files
 __pycache__/
 *.py[cod]
+
+# Environment files
 .env
 .env.*
 !.env.example
-crypto_market.db
-.vercel/
 
+# Local database
+crypto_market.db
+
+# Vercel deployment files
+.vercel/
 .vercel
+
+# Additional environment-file ignore pattern
 .env*
