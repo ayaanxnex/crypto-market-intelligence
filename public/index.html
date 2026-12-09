@@ -685,6 +685,46 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       .price-detail-chartbox { height:42vh; min-height:250px; }
     }
 
+
+    /* Theme color picker */
+    :root { --accent-rgb: 183 228 69; --accent-ink: #101719; }
+    .theme-wrap { position: relative; }
+    .theme-panel {
+      position: absolute; right: 0; top: calc(100% + 10px); z-index: 1600;
+      width: min(300px, 86vw); padding: 16px;
+      background: var(--bc-panel); border: 1px solid var(--bc-border);
+      border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    }
+    .theme-panel[hidden] { display: none; }
+    .theme-panel h3 { margin: 0 0 12px; font-size: 16px; color: var(--bc-text); }
+    .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .theme-opt {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 10px; border: 1px solid var(--bc-border);
+      background: var(--bc-surface); color: var(--bc-text);
+      font: 600 13px 'Space Grotesk', sans-serif; cursor: pointer;
+    }
+    .theme-opt:hover { border-color: var(--bc-lime); }
+    .theme-opt.active { border-color: var(--bc-lime); background: rgb(var(--accent-rgb) / .12); }
+    .theme-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--dot); flex: 0 0 14px; }
+    .theme-custom { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--bc-muted); font-size: 13px; }
+    .theme-custom input { width: 54px; height: 30px; padding: 0; border: 1px solid var(--bc-border); border-radius: 6px; background: none; cursor: pointer; }
+    @media (max-width: 560px) { .theme-panel { left: 0; right: auto; } }
+
+    /* Make the old hard-coded lime/green follow the chosen color */
+    .btn:not(.secondary) { color: var(--accent-ink); }
+    body.light-mode .btn:not(.secondary) { background: var(--bc-lime); border-color: var(--bc-lime); color: var(--accent-ink); }
+    .chart-expand:hover { background: rgb(var(--accent-rgb) / .12); }
+    .chart-count, body.light-mode .chart-count { color: var(--bc-lime); background: rgb(var(--accent-rgb) / .12); border-color: rgb(var(--accent-rgb) / .35); }
+    .search:focus { box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / .14); }
+    .filter-btn.active, body.light-mode .filter-btn.active { color: var(--bc-lime); background: rgb(var(--accent-rgb) / .12); border-color: rgb(var(--accent-rgb) / .45); }
+    ::selection { background: rgb(var(--accent-rgb) / .28); }
+    .shock-indicator:not(.hot) { box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / .12); }
+    .asset-row:hover td { background: rgb(var(--accent-rgb) / .06); }
+    .price-back-btn:hover, .price-range:hover { border-color: var(--bc-lime); color: var(--bc-lime); }
+    .price-range.active, body.light-mode .price-range.active { background: var(--bc-lime); border-color: var(--bc-lime); color: var(--accent-ink); }
+    .price-detail-fallback { color: var(--bc-lime); }
+
   </style>
 </head>
 
@@ -712,6 +752,16 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
 
       <div class="actions">
         <button class="btn secondary" id="demo">Simulate shock</button>
+        <div class="theme-wrap">
+          <button class="btn secondary" id="paletteBtn" type="button" aria-haspopup="true">🎨 Theme color</button>
+          <div class="theme-panel" id="themePanel" hidden>
+            <h3>Theme color</h3>
+            <div class="theme-grid" id="themeGrid"></div>
+            <label class="theme-custom">Custom color
+              <input type="color" id="customColor" value="#B7E445">
+            </label>
+          </div>
+        </div>
         <button class="btn secondary" id="themeToggle" type="button" aria-label="Switch to light mode">☼ Light mode</button>
         <button class="btn" id="refresh">↻ Refresh pipeline</button>
       </div>
@@ -1121,7 +1171,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
         const values = points.map(p => Number(p[1]));
         const first = values[0], last = values[values.length - 1];
         const movement = first ? ((last - first) / first * 100) : 0;
-        const lineColor = movement >= 0 ? '#B7E445' : '#F06A72';
+        const lineColor = movement >= 0 ? accent.main : '#F06A72';
         if (priceHistoryChart) priceHistoryChart.destroy();
         priceHistoryChart = new Chart($('priceHistoryChart'), {
           type: 'line',
@@ -1129,7 +1179,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
             label: `${coin.name} price (USD)`,
             data: values,
             borderColor: lineColor,
-            backgroundColor: movement >= 0 ? 'rgba(183,228,69,.16)' : 'rgba(240,106,114,.15)',
+            backgroundColor: movement >= 0 ? acc(.16) : 'rgba(240,106,114,.15)',
             fill: true,
             pointRadius: 0,
             pointHoverRadius: 4,
@@ -1183,10 +1233,10 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       instance.data.datasets[0].pointRadius = Array.from({length: count}, (_, i) => i === selectedIndex ? 8 : 4);
       instance.data.datasets[0].pointHoverRadius = Array.from({length: count}, (_, i) => i === selectedIndex ? 10 : 7);
       instance.data.datasets[0].pointBackgroundColor = Array.from({length: count}, (_, i) =>
-        i === selectedIndex ? '#FFFFFF' : 'rgba(183,228,69,.85)'
+        i === selectedIndex ? '#FFFFFF' : acc(.85)
       );
       instance.data.datasets[0].pointBorderColor = Array.from({length: count}, (_, i) =>
-        i === selectedIndex ? '#B7E445' : '#D7FF67'
+        i === selectedIndex ? accent.main : accent.bright
       );
       instance.update('none');
     }
@@ -1277,10 +1327,12 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
     }
 
     function render(data) {
-      // BlackCoin chart system: midnight slate surfaces with electric-lime data accents.
+      lastData = data;
+      // BlackCoin chart system: midnight slate surfaces with accent-colored data.
       if (typeof Chart !== 'undefined') {
-        Chart.defaults.color = '#A6B3C5';
-        Chart.defaults.borderColor = 'rgba(166,179,197,.14)';
+        const isLight = document.body.classList.contains('light-mode');
+        Chart.defaults.color = isLight ? '#526174' : '#A6B3C5';
+        Chart.defaults.borderColor = isLight ? 'rgba(60,78,98,.16)' : 'rgba(166,179,197,.14)';
         Chart.defaults.font.family = "'DM Mono', monospace";
       }
       coins = Array.isArray(data.coins) ? data.coins : [];
@@ -1357,7 +1409,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
           data: volatilityLeaders.map(c =>
             Number(c.volatility_pct)
           ),
-          backgroundColor: 'rgba(183,228,69,.82)'
+          backgroundColor: acc(.82)
         }],
         {
           indexAxis: 'y',
@@ -1394,8 +1446,8 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
           })),
           pointRadius: 5,
           pointHoverRadius: 8,
-          pointBackgroundColor: 'rgba(183,228,69,.85)',
-          pointBorderColor: '#D7FF67',
+          pointBackgroundColor: acc(.85),
+          pointBorderColor: accent.bright,
           pointBorderWidth: 1
         }],
         {
@@ -1460,7 +1512,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
         [{
           data: [gainers, losers, flat],
           backgroundColor: [
-            '#B7E445',
+            accent.main,
             '#F06A72',
             '#536477'
           ]
@@ -1548,6 +1600,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
         Chart.defaults.borderColor = light ? 'rgba(60,78,98,.16)' : 'rgba(166,179,197,.14)';
         Object.values(charts).forEach(c => c && c.update('none'));
       }
+      applyAccent(true);
     });
 
     document.querySelectorAll('[data-expand]').forEach(button => {
@@ -1658,8 +1711,78 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       });
     });
 
+    /* ---------- Theme color picker ---------- */
+    const THEMES = [
+      { name: 'Lime',   color: '#B7E445' },  // original color
+      { name: 'Ocean',  color: '#2F6FED' },
+      { name: 'Violet', color: '#7C3AED' },
+      { name: 'Rose',   color: '#E8336D' },
+      { name: 'Sunset', color: '#F07A22' },
+      { name: 'Gold',   color: '#EBB92B' },
+      { name: 'Forest', color: '#22C55E' },
+      { name: 'Teal',   color: '#2DF0DC' }
+    ];
+
+    var lastData = null;
+    var accent = { main: '#B7E445', bright: '#D7FF67', rgb: [183, 228, 69] };
+    var accentBase = '#B7E445';
+    try { accentBase = localStorage.getItem('blackcoin-accent') || accentBase; } catch (_) {}
+
+    const hexToRgb = h => {
+      h = h.replace('#', '');
+      if (h.length === 3) h = h.split('').map(c => c + c).join('');
+      const n = parseInt(h, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    const toHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+    const lum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+    const acc = a => `rgba(${accent.rgb.join(',')},${a})`;
+
+    function applyAccent(redraw) {
+      const light = document.body.classList.contains('light-mode');
+      const base = hexToRgb(accentBase);
+      let main;
+      if (light) main = lum(base) > .35 ? mix(base, [0, 0, 0], .32) : base;
+      else       main = lum(base) < .45 ? mix(base, [255, 255, 255], .28) : base;
+      const bright = light ? mix(main, [0, 0, 0], .12) : mix(main, [255, 255, 255], .3);
+      const ink = lum(main) > .55 ? '#101719' : '#FFFFFF';
+
+      const s = document.body.style;
+      s.setProperty('--bc-lime', toHex(main));
+      s.setProperty('--bc-lime-bright', toHex(bright));
+      s.setProperty('--accent-rgb', main.join(' '));
+      s.setProperty('--accent-ink', ink);
+      accent = { main: toHex(main), bright: toHex(bright), rgb: main };
+
+      document.querySelectorAll('.theme-opt').forEach(b =>
+        b.classList.toggle('active', b.dataset.color.toLowerCase() === accentBase.toLowerCase()));
+      $('customColor').value = accentBase;
+      if (redraw && lastData) render(lastData);
+    }
+
+    function setAccent(color) {
+      accentBase = color;
+      try { localStorage.setItem('blackcoin-accent', color); } catch (_) {}
+      applyAccent(true);
+    }
+
+    $('themeGrid').innerHTML = THEMES.map(t =>
+      `<button class="theme-opt" type="button" data-color="${t.color}" style="--dot:${t.color}"><span class="theme-dot"></span>${t.name}</button>`
+    ).join('');
+    $('themeGrid').addEventListener('click', e => {
+      const b = e.target.closest('.theme-opt');
+      if (b) setAccent(b.dataset.color);
+    });
+    $('customColor').addEventListener('input', e => setAccent(e.target.value));
+    $('paletteBtn').addEventListener('click', e => { e.stopPropagation(); $('themePanel').hidden = !$('themePanel').hidden; });
+    document.addEventListener('click', e => { if (!e.target.closest('.theme-wrap')) $('themePanel').hidden = true; });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') $('themePanel').hidden = true; });
+
+    applyAccent(false);
+
     load();
   </script>
   <script src="eda.js"></script>
 </body>
-</html>`
+</html>
