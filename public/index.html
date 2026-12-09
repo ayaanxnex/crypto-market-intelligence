@@ -777,7 +777,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       <div class="actions">
         <button class="btn secondary" id="demo">Simulate shock</button>
         <div class="theme-wrap">
-          <button class="btn secondary" id="paletteBtn" type="button" aria-haspopup="true">🎨 Theme color</button>
+          <button class="btn secondary" id="paletteBtn" type="button" aria-haspopup="true">🎨 Theme &amp; font</button>
           <div class="theme-panel" id="themePanel" hidden>
             <h3>Theme color</h3>
             <div class="theme-grid" id="themeGrid"></div>
@@ -785,10 +785,6 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
               <input type="color" id="customColor" value="#B7E445">
             </label>
           </div>
-        </div>
-        <div class="theme-wrap">
-          <button class="btn secondary" id="fontBtn" type="button" aria-haspopup="true">Aa Font style</button>
-          <div class="theme-panel" id="fontPanel" hidden></div>
         </div>
         <button class="btn secondary" id="themeToggle" type="button" aria-label="Switch to light mode">☼ Light mode</button>
         <button class="btn" id="refresh">↻ Refresh pipeline</button>
@@ -1783,7 +1779,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       s.setProperty('--accent-ink', ink);
       accent = { main: toHex(main), bright: toHex(bright), rgb: main };
 
-      document.querySelectorAll('.theme-opt').forEach(b =>
+      document.querySelectorAll('#themeGrid .theme-opt').forEach(b =>
         b.classList.toggle('active', b.dataset.color.toLowerCase() === accentBase.toLowerCase()));
       $('customColor').value = accentBase;
       if (redraw && lastData) render(lastData);
@@ -1803,13 +1799,11 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       if (b) setAccent(b.dataset.color);
     });
     $('customColor').addEventListener('input', e => setAccent(e.target.value));
-    $('paletteBtn').addEventListener('click', e => { e.stopPropagation(); $('fontPanel').hidden = true; $('themePanel').hidden = !$('themePanel').hidden; });
-    $('fontBtn').addEventListener('click', e => { e.stopPropagation(); $('themePanel').hidden = true; $('fontPanel').hidden = !$('fontPanel').hidden; });
+    $('paletteBtn').addEventListener('click', e => { e.stopPropagation(); $('themePanel').hidden = !$('themePanel').hidden; });
     document.addEventListener('click', e => {
       if (!e.target.closest('#themePanel, #paletteBtn')) $('themePanel').hidden = true;
-      if (!e.target.closest('#fontPanel, #fontBtn')) $('fontPanel').hidden = true;
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('themePanel').hidden = true; $('fontPanel').hidden = true; } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') $('themePanel').hidden = true; });
 
     applyAccent(false);
 
@@ -1840,7 +1834,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       if (z >= 0 && z < SIZES.length) sizeIndex = z;
     } catch (_) {}
 
-    $('fontPanel').insertAdjacentHTML('beforeend', `
+    $('themePanel').insertAdjacentHTML('beforeend', `
       <h3 class="theme-sub">Font style</h3>
       <div class="theme-grid" id="fontGrid">${FONTS.map((f, i) =>
         `<button class="theme-opt font-opt" type="button" data-font="${i}" style="font-family:${f.stack}">${f.name}</button>`
@@ -1867,7 +1861,7 @@ td:nth-child(2){font-weight:600}.symbol{color:#718096;font-weight:500}
       if (redraw && lastData) render(lastData);
     }
 
-    $('fontPanel').addEventListener('click', e => {
+    $('themePanel').addEventListener('click', e => {
       const f = e.target.closest('.font-opt');
       const z = e.target.closest('.size-opt');
       if (f) { fontIndex = Number(f.dataset.font); applyFont(true); }
