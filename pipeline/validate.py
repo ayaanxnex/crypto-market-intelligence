@@ -10,11 +10,11 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-
 log = logging.getLogger(__name__)
 
 
 class CryptoSchema(BaseModel):
+    # Ignore unexpected fields from external API payloads (such as CoinGecko)
     model_config = ConfigDict(extra="ignore")
 
     # Required fields
@@ -22,11 +22,11 @@ class CryptoSchema(BaseModel):
     symbol: str = Field(min_length=1)
     name: str = Field(min_length=1)
 
-    current_price: float = Field(gt=0)
-    high_24h: float = Field(ge=0)
-    low_24h: float = Field(ge=0)
-    total_volume: float = Field(ge=0)
-    market_cap: float = Field(ge=0)
+    current_price: float = Field(gt=0)# Price must be strictly greater than zero
+    high_24h: float = Field(ge=0)# 24-hour high cannot be negative
+    low_24h: float = Field(ge=0)# 24-hour low cannot be negative
+    total_volume: float = Field(ge=0)# Trading volume cannot be negative
+    market_cap: float = Field(ge=0)# Market capitalization cannot be negative
 
     # Optional fields
     price_change_percentage_24h: float | None = None
@@ -50,7 +50,7 @@ class CryptoSchema(BaseModel):
     last_updated: str | None = None
     sparkline_in_7d: dict | None = None
 
-    # Clean cryptocurrency symbols
+    # Normalize ticker symbols to uppercase without leading/trailing whitespace
     @field_validator("symbol")
     @classmethod
     def clean_symbol(cls, value):
@@ -61,7 +61,7 @@ class CryptoSchema(BaseModel):
 
         return value
 
-    # Clean text fields
+    # Trim whitespace and reject empty strings for text identifiers
     @field_validator("id", "name")
     @classmethod
     def clean_text(cls, value):
@@ -72,7 +72,7 @@ class CryptoSchema(BaseModel):
 
         return value
 
-    # Reject invalid, infinite, and NaN numeric values
+    # Convert numeric inputs before field type checks and reject NaN or +/-inf values
     @field_validator(
         "current_price",
         "high_24h",
@@ -97,9 +97,10 @@ class CryptoSchema(BaseModel):
     )
     @classmethod
     def check_finite_numbers(cls, value):
+        
         if value is None:
             return value
-
+        
         try:
             number = float(value)
         except (TypeError, ValueError):
@@ -128,6 +129,7 @@ def _reason(exc):
 
         if errors:
             first = errors[0]
+            # Join nested location tuples (e.g., sparkline_in_7d.price) with dots
             field = ".".join(
                 str(x) for x in first.get("loc", ())
             ) or "record"
@@ -136,7 +138,7 @@ def _reason(exc):
                 f"{field}: "
                 f"{first.get('msg', 'invalid value')}"
             )
-
+    # Fallback for non-ValidationError exceptions, truncated for log/report safety
     return str(exc)[:150]
 
 
@@ -147,7 +149,7 @@ def validate_markets(rows):
     seen_ids = set()
 
     for row in rows:
-
+        # Safely extract raw ID for error reporting even if a row is malformed
         row_id = (
             row.get("id", "unknown")
             if isinstance(row, dict)
@@ -156,8 +158,7 @@ def validate_markets(rows):
 
         try:
             coin = CryptoSchema.model_validate(row)
-
-            # Reject duplicate cryptocurrency IDs
+            # Deduplicate case-insensitively so 'Bitcoin' and 'bitcoin' are treated as identical
             coin_id = coin.id.lower()
 
             if coin_id in seen_ids:
