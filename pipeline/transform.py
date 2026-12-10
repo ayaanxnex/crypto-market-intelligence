@@ -1,9 +1,7 @@
 
 import json
 import pandas as pd
-
 from pipeline.config import settings
-
 # Expected output schema for normalized coin market records
 COLUMNS = [
     "id",
@@ -83,5 +81,4 @@ def transform_markets(coins):
         df["volatility_pct"].notna()
         & (df["volatility_pct"] > threshold)
     )
-
     return df
