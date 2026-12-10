@@ -12,6 +12,13 @@ dependencies = [
     "pandas>=2.1,<3",
     "python-dotenv>=1.0,<2",
 ]
+keywords = [
+    "cryptocurrency",
+    "market-data",
+    "data-analysis",
+    "ETL",
+    "Python"
+]
 
 [project.optional-dependencies]
 eda = [
