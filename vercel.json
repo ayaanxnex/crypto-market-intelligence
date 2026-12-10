@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/*.py": {
-      "maxDuration": 30,
+      "maxDuration": 35,
       "excludeFiles": "{eda_output/**,data/**,crypto_market.db,.venv/**,.env*}"
     }
   }
